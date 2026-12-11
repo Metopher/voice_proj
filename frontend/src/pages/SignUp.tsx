@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { FormEvent, CSSProperties } from "react";
+import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
 import VoiceRecorder from "../components/VoiceRecorder";
 import { register, enrollVoice } from "../services/api";
 
@@ -67,110 +68,67 @@ export default function SignUp() {
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <h1>Sign Up</h1>
-
-        {stage === 1 && (
-          <form onSubmit={handleStage1} style={styles.form}>
-            <input
-              style={styles.input}
-              placeholder="Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-            <input
-              style={styles.input}
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              style={styles.input}
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {error && <p style={styles.error}>{error}</p>}
-            <button style={styles.button} type="submit" disabled={loading}>
-              {loading ? "Creating account..." : "Next: Voice Setup"}
+    <AuthLayout
+      title="Create an account protected by your voice."
+      note="You'll set a password, then record three short sentences. We keep a voiceprint, never the recordings."
+      steps={[
+        { label: "Account details", state: stage === 1 ? "current" : "done" },
+        { label: "Voice samples", state: stage === 2 ? (finished ? "done" : "current") : "todo" },
+      ]}
+    >
+      {stage === 1 && (
+        <>
+          <h1>Create account</h1>
+          <p className="lead">Step 1 of 2. Your password is the first check.</p>
+          <form onSubmit={handleStage1} className="form">
+            <div className="field">
+              <label htmlFor="username">Username</label>
+              <input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <span className="hint">At least 6 characters.</span>
+            </div>
+            {error && <p className="error">{error}</p>}
+            <button className="btn" type="submit" disabled={loading}>
+              {loading ? "Creating account…" : "Continue to voice setup"}
             </button>
-            <p>
-              Already have an account? <Link to="/signin">Sign in</Link>
-            </p>
           </form>
-        )}
+          <p className="switch-link">
+            Already have an account? <Link to="/signin">Sign in</Link>
+          </p>
+        </>
+      )}
 
-        {stage === 2 && (
-          <div style={styles.form}>
-            <h3>Voice enrollment</h3>
+      {stage === 2 && (
+        <>
+          <h1>Record your voice</h1>
+          <p className="lead">Step 2 of 2. Read each sentence aloud at a natural pace, in a quiet room.</p>
 
-            {!finished && !uploading && (
-              <>
-                <p>
-                  Sample {samples.length + 1} of {PROMPTS.length}. Read the whole
-                  sentence aloud at a natural pace.
-                </p>
-                <p style={styles.prompt}>"{PROMPTS[samples.length]}"</p>
-                <VoiceRecorder
-                  key={samples.length}
-                  onSubmit={handleSample}
-                  submitLabel="Save this sample"
-                  maxSeconds={20}
-                />
-              </>
-            )}
-
-            {uploading && <p>Processing your voice, please wait...</p>}
-            {finished && <p>Voice enrolled! Redirecting to sign in...</p>}
-            {error && <p style={styles.error}>{error}</p>}
+          <div className="sample-track" aria-label={`Sample ${Math.min(samples.length + 1, PROMPTS.length)} of ${PROMPTS.length}`}>
+            {PROMPTS.map((_, i) => (
+              <span key={i} className={i < samples.length ? "filled" : i === samples.length && !finished ? "active" : ""} />
+            ))}
           </div>
-        )}
-      </div>
-    </div>
+
+          {!finished && !uploading && (
+            <>
+              <p className="eyebrow">Sample {samples.length + 1} of {PROMPTS.length}</p>
+              <p className="prompt">{PROMPTS[samples.length]}</p>
+              <VoiceRecorder key={samples.length} onSubmit={handleSample} submitLabel="Save sample" maxSeconds={20} />
+            </>
+          )}
+
+          {uploading && <p className="status"><span className="spinner" /> Building your voiceprint…</p>}
+          {finished && <p className="status">Voice saved. Taking you to sign in…</p>}
+          {error && <p className="error" style={{ marginTop: "1rem" }}>{error}</p>}
+        </>
+      )}
+    </AuthLayout>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#f3f4f6",
-  },
-  card: {
-    background: "#fff",
-    padding: "2rem",
-    borderRadius: 12,
-    width: 360,
-    boxShadow: "0 4px 16px rgba(0,0,0,0.1)",
-    color: "#111",
-  },
-  form: { display: "flex", flexDirection: "column", gap: "0.75rem" },
-  input: {
-    padding: "0.6rem",
-    borderRadius: 6,
-    border: "1px solid #ccc",
-    fontSize: 14,
-  },
-  button: {
-    padding: "0.7rem",
-    borderRadius: 6,
-    border: "none",
-    background: "#4f46e5",
-    color: "#fff",
-    fontSize: 15,
-    cursor: "pointer",
-  },
-  prompt: {
-    background: "#eef2ff",
-    padding: "0.75rem",
-    borderRadius: 6,
-    fontStyle: "italic",
-    margin: 0,
-  },
-  error: { color: "#dc2626", fontSize: 13, margin: 0 },
-};

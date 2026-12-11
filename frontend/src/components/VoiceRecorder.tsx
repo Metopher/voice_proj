@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
 import { useAudioRecorder } from "../hooks/useAudioRecorder";
+import LevelMeter from "./LevelMeter";
 
 type Props = {
   onSubmit: (blob: Blob) => void;
@@ -9,13 +9,15 @@ type Props = {
   disabled?: boolean;
 };
 
+const clock = (s: number) => `00:${String(s).padStart(2, "0")}`;
+
 export default function VoiceRecorder({
   onSubmit,
   submitLabel = "Use this recording",
   maxSeconds = 10,
   disabled = false,
 }: Props) {
-  const { status, audioBlob, error, startRecording, stopRecording, reset } =
+  const { status, audioBlob, error, stream, startRecording, stopRecording, reset } =
     useAudioRecorder();
   const [seconds, setSeconds] = useState(0);
   const [audioUrl, setAudioUrl] = useState("");
@@ -46,91 +48,45 @@ export default function VoiceRecorder({
     return () => URL.revokeObjectURL(url);
   }, [audioBlob]);
 
+  const recording = status === "recording";
+
   return (
-    <div style={styles.box}>
-      {status === "idle" && (
-        <button
-          style={styles.recordBtn}
-          onClick={startRecording}
-          disabled={disabled}
-        >
-          🎤 Start recording
-        </button>
+    <div className="recorder">
+      {status !== "stopped" && (
+        <div className="recorder-row">
+          <button
+            type="button"
+            className={recording ? "rec-btn recording" : "rec-btn"}
+            onClick={recording ? stopRecording : startRecording}
+            disabled={disabled}
+            aria-label={recording ? "Stop recording" : "Start recording"}
+          >
+            <span className="dot" />
+          </button>
+          <LevelMeter stream={stream} />
+          <span className={recording ? "timer live" : "timer"}>
+            {clock(recording ? seconds : 0)} / {clock(maxSeconds)}
+          </span>
+        </div>
       )}
 
-      {status === "recording" && (
-        <>
-          <p style={styles.timer}>
-            Recording... {seconds}s / {maxSeconds}s
-          </p>
-          <button style={styles.stopBtn} onClick={stopRecording}>
-            ⏹ Stop
-          </button>
-        </>
-      )}
+      {status === "idle" && <p className="hint">Press the red button and start reading. Press it again when you finish.</p>}
 
       {status === "stopped" && audioUrl && (
         <>
-          <audio controls src={audioUrl} style={{ width: "100%" }} />
-          <button
-            style={styles.submitBtn}
-            onClick={() => audioBlob && onSubmit(audioBlob)}
-            disabled={disabled}
-          >
-            {submitLabel}
-          </button>
-          <button style={styles.linkBtn} onClick={reset}>
-            Re-record
-          </button>
+          <audio controls src={audioUrl} />
+          <div className="recorder-actions">
+            <button type="button" className="btn" onClick={() => audioBlob && onSubmit(audioBlob)} disabled={disabled}>
+              {submitLabel}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={reset}>
+              Record again
+            </button>
+          </div>
         </>
       )}
 
-      {error && <p style={styles.error}>{error}</p>}
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  box: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-    alignItems: "stretch",
-  },
-  recordBtn: {
-    padding: "0.7rem",
-    borderRadius: 6,
-    border: "none",
-    background: "#4f46e5",
-    color: "#fff",
-    fontSize: 15,
-    cursor: "pointer",
-  },
-  stopBtn: {
-    padding: "0.7rem",
-    borderRadius: 6,
-    border: "none",
-    background: "#dc2626",
-    color: "#fff",
-    fontSize: 15,
-    cursor: "pointer",
-  },
-  submitBtn: {
-    padding: "0.7rem",
-    borderRadius: 6,
-    border: "none",
-    background: "#16a34a",
-    color: "#fff",
-    fontSize: 15,
-    cursor: "pointer",
-  },
-  linkBtn: {
-    background: "none",
-    border: "none",
-    color: "#4f46e5",
-    cursor: "pointer",
-    fontSize: 14,
-  },
-  timer: { margin: 0, textAlign: "center", color: "#dc2626" },
-  error: { color: "#dc2626", fontSize: 13, margin: 0 },
-};

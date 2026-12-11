@@ -16,6 +16,8 @@ export function useAudioRecorder() {
   const [status, setStatus] = useState<RecorderStatus>("idle");
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState("");
+  // The live microphone stream while recording (used to draw the level meter).
+  const [stream, setStream] = useState<MediaStream | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -27,13 +29,14 @@ export function useAudioRecorder() {
     chunksRef.current = [];
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = mic;
+      setStream(mic);
 
       const mimeType = pickMimeType();
       const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+        ? new MediaRecorder(mic, { mimeType })
+        : new MediaRecorder(mic);
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e: BlobEvent) => {
@@ -43,16 +46,15 @@ export function useAudioRecorder() {
       recorder.onstop = () => {
         const type = recorder.mimeType || mimeType || "audio/webm";
         const blob = new Blob(chunksRef.current, { type });
-        console.log("recorded:", blob.type, blob.size, "bytes, chunks:", chunksRef.current.length);
         streamRef.current?.getTracks().forEach((t) => t.stop());
+        setStream(null);
         setAudioBlob(blob);
         setStatus("stopped");
       };
 
       recorder.start(250); // emit a chunk every 250 ms
       setStatus("recording");
-    } catch (e) {
-      console.log("mic error:", e);
+    } catch {
       setError("Microphone access was denied or is unavailable.");
       setStatus("idle");
     }
@@ -70,5 +72,5 @@ export function useAudioRecorder() {
     setError("");
   }, []);
 
-  return { status, audioBlob, error, startRecording, stopRecording, reset };
+  return { status, audioBlob, error, stream, startRecording, stopRecording, reset };
 }

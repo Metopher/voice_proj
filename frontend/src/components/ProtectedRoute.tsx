@@ -24,7 +24,7 @@ export default function ProtectedRoute({ children }: Props) {
       });
   }, []);
 
-  if (status === "loading") return <p style={{ padding: "2rem" }}>Checking your session...</p>;
+  if (status === "loading") return <p className="center-note">Checking your session…</p>;
   if (status === "denied") return <Navigate to="/signin" replace />;
   return <>{children}</>;
 }

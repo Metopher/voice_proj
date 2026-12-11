@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { FormEvent, CSSProperties } from "react";
+import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
 import VoiceRecorder from "../components/VoiceRecorder";
 import { login, verifyVoice } from "../services/api";
 
@@ -69,113 +70,62 @@ export default function SignIn() {
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <h1>Sign In</h1>
-
-        {stage === 1 && (
-          <form onSubmit={handleStage1} style={styles.form}>
-            <input
-              style={styles.input}
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              style={styles.input}
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {error && <p style={styles.error}>{error}</p>}
-            <button style={styles.button} type="submit" disabled={loading}>
-              {loading ? "Checking..." : "Next: Voice Verification"}
+    <AuthLayout
+      title="Password first. Then your voice."
+      note="Two checks, so a stolen password isn't enough on its own."
+      steps={[
+        { label: "Password", state: stage === 1 ? "current" : "done" },
+        { label: "Voice check", state: stage === 2 ? "current" : "todo" },
+      ]}
+    >
+      {stage === 1 && (
+        <>
+          <h1>Sign in</h1>
+          <p className="lead">Step 1 of 2.</p>
+          <form onSubmit={handleStage1} className="form">
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            {error && <p className="error">{error}</p>}
+            <button className="btn" type="submit" disabled={loading}>
+              {loading ? "Checking…" : "Continue"}
             </button>
-            <p>
-              No account? <Link to="/signup">Sign up</Link>
-            </p>
           </form>
-        )}
+          <p className="switch-link">
+            No account yet? <Link to="/signup">Create one</Link>
+          </p>
+        </>
+      )}
 
-        {stage === 2 && (
-          <div style={styles.form}>
-            <h3>Voice verification</h3>
-            <p>Read this sentence aloud at a natural pace:</p>
-            <p style={styles.prompt}>"{phrase}"</p>
+      {stage === 2 && (
+        <>
+          <h1>Confirm it's you</h1>
+          <p className="lead">Step 2 of 2. Read this sentence aloud.</p>
+          <p className="eyebrow">Your sentence</p>
+          <p className="prompt">{phrase}</p>
 
-            {!verifying && (
-              <VoiceRecorder
-                onSubmit={handleVoice}
-                submitLabel="Verify"
-                maxSeconds={20}
-              />
-            )}
-            {verifying && <p>Verifying your voice...</p>}
-            {error && <p style={styles.error}>{error}</p>}
+          {!verifying && <VoiceRecorder onSubmit={handleVoice} submitLabel="Verify my voice" maxSeconds={20} />}
+          {verifying && <p className="status"><span className="spinner" /> Comparing with your voiceprint…</p>}
+          {error && <p className="error" style={{ marginTop: "1rem" }}>{error}</p>}
 
-            <button
-              style={styles.linkButton}
-              onClick={() => {
-                setStage(1);
-                setError("");
-              }}
-            >
-              Back
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+          <button
+            type="button"
+            className="btn-text"
+            style={{ marginTop: "1.5rem" }}
+            onClick={() => {
+              setStage(1);
+              setError("");
+            }}
+          >
+            Use a different account
+          </button>
+        </>
+      )}
+    </AuthLayout>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "#f3f4f6",
-  },
-  card: {
-    background: "#fff",
-    padding: "2rem",
-    borderRadius: 12,
-    width: 360,
-    boxShadow: "0 4px 16px rgba(0,0,0,0.1)",
-    color: "#111",
-  },
-  form: { display: "flex", flexDirection: "column", gap: "0.75rem" },
-  input: {
-    padding: "0.6rem",
-    borderRadius: 6,
-    border: "1px solid #ccc",
-    fontSize: 14,
-  },
-  button: {
-    padding: "0.7rem",
-    borderRadius: 6,
-    border: "none",
-    background: "#4f46e5",
-    color: "#fff",
-    fontSize: 15,
-    cursor: "pointer",
-  },
-  linkButton: {
-    background: "none",
-    border: "none",
-    color: "#4f46e5",
-    cursor: "pointer",
-    fontSize: 14,
-  },
-  prompt: {
-    background: "#eef2ff",
-    padding: "0.75rem",
-    borderRadius: 6,
-    fontStyle: "italic",
-    margin: 0,
-  },
-  error: { color: "#dc2626", fontSize: 13, margin: 0 },
-};
