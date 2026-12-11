@@ -1,31 +1,63 @@
 # Voice Authenticator
 
-A web app with two-factor login: **password first, then your voice**.
+A starter template for **two-factor login: password first, then your voice**. React frontend, Flask API, and your choice of MongoDB, PostgreSQL, MySQL or SQLite. One command starts everything, database included.
 
-- **Sign up:** create an account, then record 3 voice samples to enroll your voiceprint.
-- **Sign in:** enter your email and password, then read a short sentence aloud to verify your voice.
-- **Success page:** only opens for a user who passed both steps, and the backend checks this.
+> This is a learning project, not production security. Read [Limitations](#limitations) before using it for anything real.
 
-This is a learning project, not production security. See [Limitations](#limitations).
+## Quick start
 
-## Tech stack
+1. Click **Use this template** on GitHub (or clone this repo).
+2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+3. Run:
 
-| Part | Technology |
+   ```bash
+   docker compose up --build
+   ```
+
+4. Open **http://localhost:8080**, sign up, record 3 voice samples, then sign in.
+
+That's it. The database is created automatically, and a secret key for login tokens is generated on first start and stored in the database. The first build takes a few minutes because it downloads PyTorch.
+
+## Choose your database
+
+| Database | Command |
 |---|---|
-| Frontend | React + TypeScript (Vite), React Router |
-| Backend | Python, Flask, Flask-CORS |
-| Database | MongoDB Atlas (PyMongo) |
-| Voice model | [Resemblyzer](https://github.com/resemble-ai/Resemblyzer) |
-| Audio conversion | ffmpeg |
-| Sessions | JWT (PyJWT) |
+| MongoDB (default, bundled) | `docker compose up --build` |
+| PostgreSQL (bundled) | `docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build` |
+| MySQL (bundled) | `docker compose -f docker-compose.yml -f docker-compose.mysql.yml up --build` |
+| Your own database (Atlas, an existing server...) | Set `DATABASE_URL` in `.env`, then `docker compose -f docker-compose.yml -f docker-compose.external.yml up --build` |
+
+`DATABASE_URL` decides which storage code runs: `mongodb://` and `mongodb+srv://` use `backend/storage/mongo_store.py`; `postgresql://`, `mysql://` and `sqlite:///` use `backend/storage/sql_store.py` (SQLAlchemy). Tables and indexes are created on start.
+
+**Your app can keep its own database.** This service stores only its own data (users, voiceprints, login attempts). Your app links its data to the user `id` that `/api/auth/me` returns, whatever database your app uses.
+
+## Settings
+
+Copy `.env.example` to `.env` to change anything. Every setting is optional.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DATABASE_URL` | bundled MongoDB | Which database to use |
+| `JWT_SECRET` | generated and saved in the database | Signs login tokens. Set it yourself if your backend verifies tokens directly |
+| `VOICE_THRESHOLD` | `0.78` | Minimum voice similarity (0 to 1) to pass |
+| `ALLOWED_ORIGINS` | `http://localhost:8080` | Websites allowed to call the API, comma separated |
+| `RATE_LIMIT` | `10 per minute` | Attempts per IP on sign-up, login and voice checks |
+| `DEBUG_SCORES` | `false` | Return the match score in responses, for tuning only |
+
+## Using it in your own app
+
+- **Change the pages:** the React app is in `frontend/src` (`pages/SignUp.tsx`, `pages/SignIn.tsx`, `pages/Success.tsx`). Replace `Success.tsx` with your app, or copy the pages and `services/api.tsx` into an existing React project.
+- **Protect your own API:** after sign-in the browser holds a session token. Send it to your backend, and have your backend check it in one of two ways:
+  - call `GET /api/auth/me` with `Authorization: Bearer <token>`; a 200 response returns `{ id, username, email }`, or
+  - set `JWT_SECRET` yourself and verify the token (HS256) in your backend. Accept it only if `purpose` is `"session"`; the user id is in `sub`.
 
 ## How it works
 
-**Enrollment.** The browser records 3 samples. The backend converts each one to 16 kHz mono WAV with ffmpeg, trims silence, and turns it into a 256-number embedding with Resemblyzer. The three embeddings are averaged into one voiceprint and saved in MongoDB. The raw audio is deleted right after processing.
+**Enrollment.** The browser records 3 samples. The backend converts each one to 16 kHz mono WAV with ffmpeg, trims silence, and turns it into a 256-number embedding with [Resemblyzer](https://github.com/resemble-ai/Resemblyzer). The three embeddings are averaged into one voiceprint and saved. The raw audio is deleted right after processing.
 
-**Verification.** The backend turns the login recording into an embedding the same way and compares it with the stored voiceprint using cosine similarity. If the score is at or above the threshold, the login succeeds.
+**Verification.** The login recording is turned into an embedding the same way and compared with the stored voiceprint using cosine similarity. At or above the threshold, the login succeeds.
 
-**Tokens.** Three short-lived JWTs, each with a `purpose`, connect the steps:
+**Tokens.** Three short-lived JWTs, each with a `purpose`, connect the steps, so nobody can skip the password:
 
 | Token | Lifetime | Issued by | Accepted by |
 |---|---|---|---|
@@ -33,123 +65,57 @@ This is a learning project, not production security. See [Limitations](#limitati
 | `pending` | 5 min | `/login` (password correct) | `/verify-voice` |
 | `session` | 60 min | `/verify-voice` (voice matched) | `/me` |
 
-## API endpoints
+## API
 
 | Method | Endpoint | Needs | Purpose |
 |---|---|---|---|
-| GET | `/api/health` | nothing | Connection check |
-| POST | `/api/auth/register` | nothing | Create user, return enroll token |
-| POST | `/api/auth/enroll-voice` | enroll token | Save voiceprint from 3 samples |
-| POST | `/api/auth/login` | nothing | Check password, return pending token |
-| POST | `/api/auth/verify-voice` | pending token | Compare voice, return session token |
-| GET | `/api/auth/me` | session token | Return the signed-in user |
+| GET | `/api/health` | nothing | Health check |
+| POST | `/api/auth/register` | nothing | Create a user, return an enroll token |
+| POST | `/api/auth/enroll-voice` | enroll token | Save the voiceprint from 3+ samples (`samples` form field) |
+| POST | `/api/auth/login` | nothing | Check the password, return a pending token |
+| POST | `/api/auth/verify-voice` | pending token | Compare the voice (`sample` form field), return a session token |
+| GET | `/api/auth/me` | session token | The signed-in user: `id`, `username`, `email` |
 
 ## Project structure
 
 ```
-voice_proj/
-  backend/
-    app.py                  # Flask app, CORS, blueprints
-    database.py             # MongoDB connection and collections
-    routes/
-      auth.py               # register, enroll-voice, login
-      voice.py              # verify-voice
-      session.py            # me
-    services/
-      voice_service.py      # embeddings, averaging, similarity
-    utils/
-      tokens.py             # JWT create/decode
-      audio.py              # ffmpeg conversion
-    threshold_test.py       # tool for choosing the voice threshold
-    .env.example
-  frontend/
-    src/
-      pages/                # SignUp, SignIn, Success
-      components/           # VoiceRecorder, ProtectedRoute
-      hooks/                # useAudioRecorder
-      services/api.tsx      # all backend calls
-    .env.example
+docker-compose.yml           website + API + MongoDB
+docker-compose.*.yml         switch to Postgres, MySQL or your own database
+backend/
+  app.py                     Flask app, waits for the database, rate limits
+  config.py                  every setting, read from environment variables
+  storage/                   database code: base.py (the interface), mongo_store.py, sql_store.py
+  routes/                    auth.py (register, enroll, login), voice.py (verify), session.py (me)
+  services/voice_service.py  embeddings, averaging, similarity
+  utils/                     tokens.py (JWT), audio.py (ffmpeg)
+  threshold_test.py          tool for choosing the voice threshold
+frontend/
+  src/pages/                 SignUp, SignIn, Success
+  src/components/            VoiceRecorder, ProtectedRoute
+  src/services/api.tsx       all API calls
+  nginx.conf                 serves the site and forwards /api to the backend
 ```
 
-## Prerequisites
+## Running without Docker
 
-- Python 3.13 (what this was built and tested on)
-- Node.js and npm
-- [ffmpeg](https://ffmpeg.org/) installed and on your PATH (`ffmpeg -version` should work). On Windows: `winget install Gyan.FFmpeg`, then open a new terminal.
-- A free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster with a database user, and your IP address on the Network Access list
-
-## Setup
-
-### 1. Backend
+You need Python 3.12, Node.js 20+ and [ffmpeg](https://ffmpeg.org/) on your PATH. With no `DATABASE_URL`, the backend uses a local SQLite file, so no database server is needed.
 
 ```bash
+# backend
 cd backend
-python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # Mac/Linux
-```
+python -m venv venv && source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+pip install --no-deps resemblyzer==0.1.4
+python app.py                                        # http://localhost:5000
 
-Install the packages in this order. On Python 3.13 on Windows, `webrtcvad` (a Resemblyzer dependency) has no prebuilt package, so the prebuilt `webrtcvad-wheels` replaces it and Resemblyzer is installed without its own dependency list:
-
-```bash
-pip install webrtcvad-wheels
-pip install resemblyzer --no-deps
-pip install flask flask-cors python-dotenv pymongo dnspython pyjwt numpy scipy librosa numba torch tqdm
-```
-
-`requirements.txt` is a snapshot of the exact versions used. Because of the `webrtcvad` issue above, use the commands above for a fresh install instead of `pip install -r requirements.txt`.
-
-Create your environment file:
-
-```bash
-copy .env.example .env
-```
-
-Then fill in `backend/.env`:
-
-| Variable | Value |
-|---|---|
-| `MONGO_URI` | Your Atlas connection string, with your real password in it |
-| `DB_NAME` | `voice_auth` |
-| `JWT_SECRET` | A long random string. Generate one with `python -c "import secrets; print(secrets.token_hex(32))"` |
-| `VOICE_THRESHOLD` | Minimum similarity score to pass, such as `0.78`. If missing, the code falls back to `0.75`. |
-
-The threshold is read once at startup, so restart Flask after changing it.
-
-### 2. Frontend
-
-```bash
+# frontend, in a second terminal
 cd frontend
-copy .env.example .env
 npm install
+npm run dev                                          # http://localhost:5173
 ```
 
-`frontend/.env` should contain `VITE_API_URL=http://localhost:5000/api`. Vite reads it at startup, so restart `npm run dev` after changing it.
-
-## Running
-
-Use two terminals and leave both open.
-
-**Terminal 1: backend**
-
-```bash
-cd backend
-venv\Scripts\activate
-python app.py
-```
-
-Wait for `Running on http://127.0.0.1:5000`. The first start takes a few seconds while the voice model loads.
-
-**Terminal 2: frontend**
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open the URL it prints (usually `http://localhost:5173`). The microphone only works on `localhost` or HTTPS.
-
-MongoDB runs in Atlas, so there is nothing to start locally. If the backend can't connect, check that your current IP is on the Atlas Network Access list.
+Resemblyzer is installed with `--no-deps` because its `webrtcvad` dependency has no prebuilt packages for newer Pythons; `webrtcvad-wheels` in `requirements.txt` replaces it.
 
 ## Choosing the voice threshold
 
@@ -166,26 +132,18 @@ Then run:
 
 ```bash
 cd backend
-python threshold_test.py
+python threshold_test.py   # needs the backend's Python packages and ffmpeg
+# or inside Docker:
+docker compose run --rm -v ./backend/test_audio:/app/test_audio backend python threshold_test.py
 ```
 
-It prints the score of every clip, the false-reject and false-accept rates at each threshold, and a suggested value to put in `.env`. Use clips of 10 seconds or more of continuous speech. Short or very different recordings give unreliable scores.
-
-## Data stored in MongoDB
-
-| Collection | Contents |
-|---|---|
-| `users` | username, email, password hash, `voice_enrolled`, created date |
-| `voiceprints` | user id and the 256-number embedding |
-| `auth_logs` | every voice attempt: user id, score, pass/fail, IP, timestamp |
-
-Raw passwords and raw audio are never stored.
+It prints the score of every clip, the false-reject and false-accept rates at each threshold, and a suggested value for `VOICE_THRESHOLD` in `.env`. Use clips of 10 seconds or more of continuous speech. Short or very different recordings give unreliable scores.
 
 ## Limitations
 
 - **Replay attacks.** A recording of your voice can pass the check. The sentence shown on screen is displayed but not verified. Fixing this needs speech-to-text to confirm the user said the displayed phrase.
 - **Voice cloning.** Modern voice synthesis can imitate voices, so voice should only be a second factor behind the password.
 - **Provisional threshold.** It was tuned on a small number of clips, and the impostor recordings were compressed phone audio, which likely makes the result look better than it is. Re-tune with more people on the same microphone.
-- **No rate limiting.** Password and voice attempts are unlimited.
-- **Dev-only score in the response.** `/verify-voice` returns the match score for testing. Remove the `"score"` line in `backend/routes/voice.py` before any real deployment.
+- **Rate limiting is per server process and in memory.** It resets when the backend restarts and isn't shared between several backend containers.
+- **HTTPS.** The microphone and tokens need HTTPS outside `localhost`. Put the site behind a proxy with a certificate (Caddy, Cloudflare, your host's load balancer).
 - **Token storage.** The session token lives in `sessionStorage`. A production app would use an httpOnly cookie.

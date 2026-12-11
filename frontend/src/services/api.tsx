@@ -1,4 +1,5 @@
-﻿const API_URL = import.meta.env.VITE_API_URL as string;
+// Defaults to /api on the same site (nginx in Docker, or the Vite proxy in development).
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || "/api";
 
 async function handle<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -59,5 +60,5 @@ export async function getMe(sessionToken: string) {
   const res = await fetch(`${API_URL}/auth/me`, {
     headers: { Authorization: `Bearer ${sessionToken}` },
   });
-  return handle<{ username: string; email: string }>(res);
+  return handle<{ id: string; username: string; email: string }>(res);
 }

@@ -1,4 +1,4 @@
-﻿# secrets
+# secrets
 .env
 .env.*
 !.env.example
@@ -22,3 +22,4 @@ backend/test_audio/
 
 # editor
 .vscode/
+*.db

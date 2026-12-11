@@ -1,0 +1,24 @@
+# Use a bundled MySQL instead of MongoDB:
+#   docker compose -f docker-compose.yml -f docker-compose.mysql.yml up --build
+
+services:
+  backend:
+    environment:
+      DATABASE_URL: mysql://voiceauth:voiceauth@mysql:3306/voice_auth
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: voice_auth
+      MYSQL_USER: voiceauth
+      MYSQL_PASSWORD: voiceauth
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    restart: unless-stopped
+
+  mongo:
+    profiles: ["unused"]  # not started
+
+volumes:
+  mysql-data:

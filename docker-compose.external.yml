@@ -1,0 +1,7 @@
+# Use a database you already have (MongoDB Atlas, your own Postgres or MySQL...).
+# Set DATABASE_URL in .env, then:
+#   docker compose -f docker-compose.yml -f docker-compose.external.yml up --build
+
+services:
+  mongo:
+    profiles: ["unused"]  # not started

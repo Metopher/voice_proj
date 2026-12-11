@@ -1,15 +1,14 @@
-import os
+import secrets
 from datetime import datetime, timedelta, timezone
 import jwt
-from dotenv import load_dotenv
-
-load_dotenv()
-
-JWT_SECRET = os.getenv("JWT_SECRET")
-if not JWT_SECRET:
-    raise RuntimeError("JWT_SECRET is missing. Check backend/.env")
+import config
+from storage import store
 
 ALGORITHM = "HS256"
+
+# Use JWT_SECRET if it is set. Otherwise generate a random one the first time
+# and keep it in the database, so tokens stay valid after a restart.
+JWT_SECRET = config.JWT_SECRET or store.get_or_create_setting("jwt_secret", lambda: secrets.token_hex(32))
 
 
 def create_token(user_id: str, purpose: str, minutes: int) -> str:
@@ -30,3 +29,9 @@ def decode_token(token: str, expected_purpose: str):
     if payload.get("purpose") != expected_purpose:
         return None
     return payload["sub"]
+
+
+def bearer_token(request) -> str:
+    """The token from an 'Authorization: Bearer <token>' header, or ''."""
+    header = request.headers.get("Authorization", "")
+    return header[7:] if header.startswith("Bearer ") else ""

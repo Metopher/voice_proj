@@ -1,11 +1,9 @@
-
-from datetime import datetime, timezone
-from bson import ObjectId
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
-from pymongo.errors import DuplicateKeyError
-from database import users, voiceprints
-from utils.tokens import create_token, decode_token
+import config
+from extensions import limiter
+from storage import store, DuplicateUserError
+from utils.tokens import create_token, decode_token, bearer_token
 from services.voice_service import embed_from_bytes, average_embeddings
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -13,14 +11,8 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 MIN_SAMPLES = 3
 
 
-def get_bearer_token():
-    header = request.headers.get("Authorization", "")
-    if header.startswith("Bearer "):
-        return header[7:]
-    return ""
-
-
 @auth_bp.route("/register", methods=["POST"])
+@limiter.limit(config.RATE_LIMIT)
 def register():
     data = request.get_json(silent=True) or {}
     username = (data.get("username") or "").strip()
@@ -33,17 +25,10 @@ def register():
         }), 400
 
     try:
-        result = users.insert_one({
-            "username": username,
-            "email": email,
-            "password_hash": generate_password_hash(password),
-            "voice_enrolled": False,
-            "created_at": datetime.now(timezone.utc),
-        })
-    except DuplicateKeyError:
+        user_id = store.create_user(username, email, generate_password_hash(password))
+    except DuplicateUserError:
         return jsonify({"error": "Username or email already exists."}), 409
 
-    user_id = str(result.inserted_id)
     enroll_token = create_token(user_id, "enroll", minutes=15)
 
     return jsonify({
@@ -54,8 +39,9 @@ def register():
 
 
 @auth_bp.route("/enroll-voice", methods=["POST"])
+@limiter.limit(config.RATE_LIMIT)
 def enroll_voice():
-    user_id = decode_token(get_bearer_token(), "enroll")
+    user_id = decode_token(bearer_token(request), "enroll")
     if not user_id:
         return jsonify({"error": "Invalid or expired enrollment token."}), 401
 
@@ -73,40 +59,29 @@ def enroll_voice():
             return jsonify({"error": f"Sample {i}: {e}"}), 400
 
     voiceprint = average_embeddings(embeds)
-
-    voiceprints.update_one(
-        {"user_id": ObjectId(user_id)},
-        {"$set": {
-            "user_id": ObjectId(user_id),
-            "embedding": voiceprint.tolist(),
-            "sample_count": len(embeds),
-            "model": "resemblyzer",
-            "updated_at": datetime.now(timezone.utc),
-        }},
-        upsert=True,
-    )
-    users.update_one({"_id": ObjectId(user_id)}, {"$set": {"voice_enrolled": True}})
+    store.save_voiceprint(user_id, voiceprint.tolist(), len(embeds))
 
     return jsonify({"message": "Voice enrolled successfully."}), 200
 
 
 @auth_bp.route("/login", methods=["POST"])
+@limiter.limit(config.RATE_LIMIT)
 def login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
-    user = users.find_one({"email": email})
+    user = store.find_user_by_email(email)
 
     # same message for "no such user" and "wrong password",
     # so attackers can't discover which emails are registered
     if not user or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "Invalid email or password."}), 401
 
-    pending_token = create_token(str(user["_id"]), "pending", minutes=5)
+    pending_token = create_token(user["id"], "pending", minutes=5)
 
     return jsonify({
         "message": "Password correct. Voice verification required.",
         "pending_token": pending_token,
-        "voice_enrolled": user.get("voice_enrolled", False),
+        "voice_enrolled": user["voice_enrolled"],
     }), 200

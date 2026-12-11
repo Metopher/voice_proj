@@ -1,0 +1,34 @@
+# Starts everything: the website, the API and a MongoDB database.
+#   docker compose up --build
+# Then open http://localhost:8080
+#
+# Want Postgres or MySQL instead? See docker-compose.postgres.yml / docker-compose.mysql.yml.
+
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mongodb://mongo:27017/voice_auth}
+      JWT_SECRET: ${JWT_SECRET:-}
+      VOICE_THRESHOLD: ${VOICE_THRESHOLD:-0.78}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      RATE_LIMIT: ${RATE_LIMIT:-10 per minute}
+      DEBUG_SCORES: ${DEBUG_SCORES:-false}
+      TRUST_PROXY: "true"
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

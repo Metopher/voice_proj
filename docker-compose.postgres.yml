@@ -1,0 +1,23 @@
+# Use a bundled PostgreSQL instead of MongoDB:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+
+services:
+  backend:
+    environment:
+      DATABASE_URL: postgresql://voiceauth:voiceauth@postgres:5432/voice_auth
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: voiceauth
+      POSTGRES_PASSWORD: voiceauth
+      POSTGRES_DB: voice_auth
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mongo:
+    profiles: ["unused"]  # not started
+
+volumes:
+  postgres-data:
