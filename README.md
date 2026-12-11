@@ -1,12 +1,58 @@
-# Voice Authenticator
+<p align="center">
+  <img src="docs/banner.svg" alt="voiceauth" width="100%">
+</p>
 
-A starter template for **two-factor login: password first, then your voice**. React frontend, Flask API, and your choice of MongoDB, PostgreSQL, MySQL or SQLite. One command starts everything, database included.
+<p align="center">
+  <b>Two-factor login: password first, then your voice.</b><br>
+  A starter template with a React frontend, a Flask API and the database of your choice.<br>
+  One command starts everything.
+</p>
 
+<p align="center">
+  <a href="https://github.com/Metopher/voice_proj/generate"><img alt="Use this template" src="https://img.shields.io/badge/Use_this_template-15171b?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-15171b?style=flat-square">
+  <img alt="Docker Compose" src="https://img.shields.io/badge/docker-compose-15171b?style=flat-square&logo=docker&logoColor=white">
+  <img alt="React" src="https://img.shields.io/badge/react-19-15171b?style=flat-square&logo=react&logoColor=white">
+  <img alt="Flask" src="https://img.shields.io/badge/flask-3-15171b?style=flat-square&logo=flask&logoColor=white">
+  <img alt="Databases" src="https://img.shields.io/badge/db-MongoDB_%7C_Postgres_%7C_MySQL_%7C_SQLite-e4572e?style=flat-square">
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/voice.png" alt="Voice check step with a live microphone level meter" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/signin.png" alt="Sign in, step 1: password"></td>
+    <td width="50%"><img src="docs/signed-in.png" alt="Signed in after both checks"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Step 1: password</sub></td>
+    <td align="center"><sub>Signed in after both checks</sub></td>
+  </tr>
+</table>
+
+> [!NOTE]
 > This is a learning project, not production security. Read [Limitations](#limitations) before using it for anything real.
+
+## Features
+
+- **Two checks.** A password, then a voice match against a stored voiceprint ([Resemblyzer](https://github.com/resemble-ai/Resemblyzer) embeddings and cosine similarity).
+- **No setup.** `docker compose up` starts the website, the API and a database, and creates the tables.
+- **Your database.** MongoDB, PostgreSQL, MySQL or SQLite, chosen with one setting.
+- **Privacy by design.** Raw audio is deleted after processing; only a 256-number voiceprint is stored.
+- **Short-lived, single-purpose tokens** link the steps, so the password step can't be skipped.
+- **Rate limiting** on sign-up, login and voice checks.
+- **Works with any frontend.** The React app is an example; the API is plain JSON and form uploads.
 
 ## Quick start
 
-1. Click **Use this template** on GitHub (or clone this repo).
+1. Click **[Use this template](https://github.com/Metopher/voice_proj/generate)** (or clone this repo).
 2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 3. Run:
 

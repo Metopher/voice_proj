@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <rect width="1280" height="320" rx="16" fill="#15171b"/>
+  <g transform="translate(96 118)">
+    <rect x="0" y="40" width="10" height="24" rx="5" fill="#f5f3ee"/>
+    <rect x="18" y="24" width="10" height="40" rx="5" fill="#f5f3ee"/>
+    <rect x="36" y="4" width="10" height="60" rx="5" fill="#f5f3ee"/>
+    <rect x="54" y="30" width="10" height="34" rx="5" fill="#e4572e"/>
+  </g>
+  <text x="186" y="182" font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="64" fill="#f5f3ee" letter-spacing="1">voiceauth</text>
+  <text x="96" y="248" font-family="IBM Plex Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="26" fill="#a9abb1">Password first. Then your voice.</text>
+  <g fill="#3a3d44">
+    <rect x="860" y="150" width="8" height="20" rx="4"/><rect x="878" y="135" width="8" height="50" rx="4"/>
+    <rect x="896" y="110" width="8" height="100" rx="4"/><rect x="914" y="125" width="8" height="70" rx="4"/>
+    <rect x="932" y="95" width="8" height="130" rx="4"/><rect x="950" y="120" width="8" height="80" rx="4"/>
+    <rect x="968" y="140" width="8" height="40" rx="4"/><rect x="986" y="105" width="8" height="110" rx="4"/>
+    <rect x="1004" y="130" width="8" height="60" rx="4"/><rect x="1022" y="115" width="8" height="90" rx="4"/>
+    <rect x="1040" y="145" width="8" height="30" rx="4"/><rect x="1058" y="125" width="8" height="70" rx="4"/>
+    <rect x="1076" y="100" width="8" height="120" rx="4"/><rect x="1094" y="135" width="8" height="50" rx="4"/>
+    <rect x="1112" y="150" width="8" height="20" rx="4"/>
+  </g>
+  <rect x="1130" y="118" width="8" height="84" rx="4" fill="#e4572e"/>
+  <rect x="1148" y="140" width="8" height="40" rx="4" fill="#e4572e"/>
+</svg>
