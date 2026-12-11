@@ -147,3 +147,7 @@ It prints the score of every clip, the false-reject and false-accept rates at ea
 - **Rate limiting is per server process and in memory.** It resets when the backend restarts and isn't shared between several backend containers.
 - **HTTPS.** The microphone and tokens need HTTPS outside `localhost`. Put the site behind a proxy with a certificate (Caddy, Cloudflare, your host's load balancer).
 - **Token storage.** The session token lives in `sessionStorage`. A production app would use an httpOnly cookie.
+
+## License
+
+[MIT](LICENSE): free to use, change and share, including in commercial projects, as long as the copyright notice stays.
